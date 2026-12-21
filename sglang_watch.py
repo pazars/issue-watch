@@ -78,9 +78,8 @@ BONUS = [
 SGLANG = dict(
     repo="sgl-project/sglang", name="SGLang", state="state_sglang.json",
     threshold=4, tracks=TRACKS, penalties=PENALTIES, bonus=BONUS,
-    note="★ = start-here area and 🔒 = orchestration-only file, both from the "
-         "SGLang architecture map. Before starting: check no PR already "
-         "references the issue, then comment to claim it. Code style: "
+    note="★ marks a start-here area and 🔒 marks an orchestration-only file, "
+         "both from the SGLang architecture map. The code style guide is "
          "docs/docs/developer_guide/contribution_guide.mdx.")
 
 if __name__ == "__main__":

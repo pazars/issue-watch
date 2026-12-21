@@ -166,23 +166,40 @@ def pr_count(repo, number):
 
 def prs(issue):
     total, open_ = issue["prs"]
-    return f"{total} ({open_} open)" if open_ else str(total)
+    return f"{total} total ({open_} open)"
+
+
+def when(iso):
+    """'2026-12-21T14:16:09Z' -> '21 Dec 2026, 14:16 UTC'."""
+    t = datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")
+    return f"{t.day} {t:%b %Y, %H:%M} UTC"
+
+
+def issues_word(n, name):
+    return f"{n} new {name} issue{'s' if n != 1 else ''}"
+
+
+STEPS = ("Before starting an issue:\n\n"
+         "1. Check that no PR already references it.\n"
+         "2. Comment on the issue to claim it.")
 
 
 def digest(hits, owner, cfg=None):
     cfg = cfg or VLLM
     rows = "\n".join(
-        f"| {s} | {i['created_at'][:16].replace('T', ' ')} | "
+        f"| {n} | {s} | {when(i['created_at'])} | "
         f"[#{i['number']}]({i['html_url']}) {i['title'][:110]} | "
         f"{prs(i)} | "
-        f"{', '.join(t)} | {'; '.join(w)} |"
-        for s, i, t, w in hits)
-    return (f"@{owner} — {len(hits)} new {cfg['name']} issue(s) that fit "
-            "your plan.\n\n"
-            "| Score | Created (UTC) | Issue | PRs | Track | Why |\n"
-            "|---|---|---|---|---|---|\n"
+        f"{', '.join(t)} | {'<br>'.join(w)} |"
+        for n, (s, i, t, w) in enumerate(hits, 1))
+    verb = "fits" if len(hits) == 1 else "fit"
+    return (f"@{owner}, {issues_word(len(hits), cfg['name'])} {verb} your "
+            "contribution plan. Issues with the fewest PRs come first, then "
+            "those with the highest score.\n\n"
+            "| No. | Score | Created | Issue | PRs | Track | Why |\n"
+            "|---|---|---|---|---|---|---|\n"
             f"{rows}\n\n"
-            + cfg["note"])
+            f"{cfg['note']}\n\n{STEPS}")
 
 
 def main(cfg=None):
@@ -217,8 +234,8 @@ def main(cfg=None):
     slot = now.replace(minute=now.minute // 30 * 30, second=0, microsecond=0)
     owner = os.environ["GITHUB_REPOSITORY"].split("/")[0]
     post(f"/repos/{os.environ['GITHUB_REPOSITORY']}/issues", {
-        "title": f"{slot:%Y-%m-%d %H:%M} UTC: {len(hits)} new {cfg['name']} "
-                 "issue(s) for you",
+        "title": f"{issues_word(len(hits), cfg['name'])} for you "
+                 f"({slot.day} {slot:%b %Y, %H:%M} UTC)",
         "body": digest(hits, owner, cfg)})
     posted |= {i["number"] for _, i, _, _ in hits}
     json.dump({"posted": sorted(posted)[-2000:]}, open(state, "w"))
@@ -227,8 +244,7 @@ def main(cfg=None):
 VLLM = dict(
     repo=REPO, name="vLLM", state=STATE, threshold=THRESHOLD, tracks=TRACKS,
     penalties=PENALTIES, bonus=BONUS,
-    note="★ = start-here area from the architecture map. Before starting: "
-         "check no PR already references the issue, then comment to claim it.")
+    note="★ marks a start-here area from the vLLM architecture map.")
 
 if __name__ == "__main__":
     main()

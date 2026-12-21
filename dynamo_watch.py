@@ -82,12 +82,11 @@ BONUS = [
 DYNAMO = dict(
     repo=REPO, name="Dynamo", state="state_dynamo.json", threshold=8,
     tracks=TRACKS, penalties=PENALTIES, bonus=BONUS,
-    note="★ = start-here area from the Dynamo architecture map. Before "
-         "starting: check no PR already references the issue, then comment to "
-         "claim it. Anything touching a 🔒 area (wire contract, communication "
-         "planes, model card, KV hashing, backend traits, operator API) needs "
-         "a DEP first (docs/fern/pages/community/contributing/"
-         "contribution-flow.mdx).")
+    note="★ marks a start-here area from the Dynamo architecture map. "
+         "Anything touching a 🔒 area (wire contract, communication planes, "
+         "model card, KV hashing, backend traits, operator API) needs a DEP "
+         "first, as described in docs/fern/pages/community/contributing/"
+         "contribution-flow.mdx.")
 
 _fetch_created = watch.fetch_new
 

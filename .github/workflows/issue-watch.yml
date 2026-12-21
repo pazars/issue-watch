@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Find suitable issues and post digests
+      - name: Post a digest of new matching issues
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -27,7 +27,7 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
-      - name: Save posted issue numbers
+      - name: Record the issues already posted
         if: always()
         run: |
           if [ -n "$(git status --porcelain 'state*.json')" ]; then
