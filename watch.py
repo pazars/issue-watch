@@ -6,6 +6,10 @@ GitHub sends an email / mobile push. state.json lists the issues already
 posted; it is committed only when a digest goes out.
 
 Local dry run on an exported list:  python watch.py --dry-run issues.json
+
+Other projects reuse this file with their own config (see sglang_watch.py):
+a config is a dict with repo, name, state, threshold, tracks, penalties,
+bonus and note.
 """
 
 import json
@@ -71,18 +75,19 @@ BONUS = [
 ]
 
 
-def score(issue):
+def score(issue, cfg=None):
+    cfg = cfg or VLLM
     labels = " ".join(lb["name"] for lb in issue.get("labels", []))
     text = f"{issue['title']} {labels}".lower()
     pts, why, tracks = 0, [], []
-    for track, p, reason, rx in TRACKS:
+    for track, p, reason, rx in cfg["tracks"]:
         if re.search(rx, text):
             pts += p
             tracks.append(track)
             why.append(reason)
     if not tracks:
         return 0, [], []
-    for p, reason, rx in PENALTIES + BONUS:
+    for p, reason, rx in cfg["penalties"] + cfg["bonus"]:
         if re.search(rx, text):
             pts += p
             why.append(f"{p:+d} {reason}")
@@ -114,8 +119,8 @@ def post(path, body):
         return json.load(r)
 
 
-def fetch_new(since):
-    q = (f"repo:{REPO} is:issue is:open no:assignee "
+def fetch_new(since, repo=REPO):
+    q = (f"repo:{repo} is:issue is:open no:assignee "
          f"created:>={since.strftime('%Y-%m-%dT%H:%M:%SZ')}")
     items = []
     for page in range(1, 6):
@@ -128,38 +133,40 @@ def fetch_new(since):
     return items
 
 
-def digest(hits, owner):
+def digest(hits, owner, cfg=None):
+    cfg = cfg or VLLM
     rows = "\n".join(
         f"| {s} | [#{i['number']}]({i['html_url']}) {i['title'][:110]} | "
         f"{', '.join(t)} | {'; '.join(w)} |"
         for s, i, t, w in hits)
-    return (f"@{owner} — {len(hits)} new vLLM issue(s) that fit your plan.\n\n"
+    return (f"@{owner} — {len(hits)} new {cfg['name']} issue(s) that fit "
+            "your plan.\n\n"
             "| Score | Issue | Track | Why |\n|---|---|---|---|\n"
             f"{rows}\n\n"
-            "★ = start-here area from the architecture map. Before starting: "
-            "check no PR already references the issue, then comment to claim "
-            "it.")
+            + cfg["note"])
 
 
-def main():
+def main(cfg=None):
+    cfg = cfg or VLLM
+    threshold, state = cfg["threshold"], cfg["state"]
     if "--dry-run" in sys.argv:
         issues = json.load(open(sys.argv[-1]))
-        hits = sorted(((*score(i)[:1], i, *score(i)[1:]) for i in issues),
-                      key=lambda h: -h[0])
+        hits = sorted(((*score(i, cfg)[:1], i, *score(i, cfg)[1:])
+                       for i in issues), key=lambda h: -h[0])
         for s, i, t, w in hits:
-            if s >= THRESHOLD:
+            if s >= threshold:
                 print(f"{s:2d} #{i['number']} {i['title'][:80]}  [{', '.join(t)}]")
-        print(sum(h[0] >= THRESHOLD for h in hits), "of", len(issues))
+        print(sum(h[0] >= threshold for h in hits), "of", len(issues))
         return
     now = datetime.now(timezone.utc)
-    posted = set(json.load(open(STATE))["posted"]) if os.path.exists(STATE) \
+    posted = set(json.load(open(state))["posted"]) if os.path.exists(state) \
         else set()
     hits = []
-    for i in fetch_new(now - timedelta(hours=LOOKBACK_H)):
+    for i in fetch_new(now - timedelta(hours=LOOKBACK_H), cfg["repo"]):
         if i["number"] in posted or "pull_request" in i:
             continue
-        s, t, w = score(i)
-        if s >= THRESHOLD:
+        s, t, w = score(i, cfg)
+        if s >= threshold:
             hits.append((s, i, t, w))
     print(f"{len(hits)} new match(es)")
     if not hits:
@@ -167,11 +174,18 @@ def main():
     hits.sort(key=lambda h: -h[0])
     owner = os.environ["GITHUB_REPOSITORY"].split("/")[0]
     post(f"/repos/{os.environ['GITHUB_REPOSITORY']}/issues", {
-        "title": f"{len(hits)} new vLLM issue(s) for you — "
+        "title": f"{len(hits)} new {cfg['name']} issue(s) for you — "
                  f"{now:%Y-%m-%d %H:%M} UTC",
-        "body": digest(hits, owner)})
+        "body": digest(hits, owner, cfg)})
     posted |= {i["number"] for _, i, _, _ in hits}
-    json.dump({"posted": sorted(posted)[-2000:]}, open(STATE, "w"))
+    json.dump({"posted": sorted(posted)[-2000:]}, open(state, "w"))
+
+
+VLLM = dict(
+    repo=REPO, name="vLLM", state=STATE, threshold=THRESHOLD, tracks=TRACKS,
+    penalties=PENALTIES, bonus=BONUS,
+    note="★ = start-here area from the architecture map. Before starting: "
+         "check no PR already references the issue, then comment to claim it.")
 
 if __name__ == "__main__":
     main()
