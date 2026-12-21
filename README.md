@@ -1,8 +1,9 @@
 # Issue watch
 
 Watches open-source repos for new issues that fit my contribution plan.
-Currently: vLLM (`watch.py`, workflow "vLLM issue watch") and SGLang
-(`sglang_watch.py`, workflow "SGLang issue watch"). Dynamo is being added.
+Currently: vLLM (`watch.py`, workflow "vLLM issue watch"), SGLang
+(`sglang_watch.py`, workflow "SGLang issue watch") and Dynamo
+(`dynamo_watch.py`, workflow "Dynamo issue watch").
 Each project has its own config and state file; `watch.py` holds the shared
 engine.
 
@@ -46,3 +47,26 @@ tokenizer_manager.py, model_runner.py) lose a point.
 - Tune: edit `TRACKS`, `PENALTIES` or `threshold` in `sglang_watch.py`.
 - Preview: `python sglang_watch.py --dry-run issues.json`.
 - Pause: Actions → SGLang issue watch → ⋯ → Disable workflow.
+
+## Dynamo
+Every 30 minutes (at :07 and :37) the same engine scans new open, unassigned
+issues in ai-dynamo/dynamo, plus older ones newly labelled `good first issue`
+or `help wanted` (those always notify). Tracks come from the Dynamo
+architecture map and the career plan:
+
+- the ★ start-here areas: per-API conversions (OpenAI / Anthropic /
+  Responses), tool and reasoning parsers, Python worker handlers, router
+  plugins and the mocker, docs / examples / recipes
+- the career focus areas: KV routing and disaggregation, fault tolerance,
+  observability
+
+The map's 🔒 areas, which need a DEP (wire contract, request / event planes,
+model card and discovery, KV hashing, backend traits, operator API), score
+lower. So do Kubernetes-only work, kernels / GMS, other hardware, DEPs, CI and
+build issues, and `[CONTRIBUTION]` issues, where someone has already proposed
+doing the work. A score of 8 or more notifies: about 2 a day on December 2026
+traffic.
+
+- Tune: edit `TRACKS`, `PENALTIES` or `threshold` in `dynamo_watch.py`.
+- Preview: `python dynamo_watch.py --dry-run issues.json` (see its docstring).
+- Pause: Actions → Dynamo issue watch → ⋯ → Disable workflow.
