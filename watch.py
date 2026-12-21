@@ -136,12 +136,14 @@ def fetch_new(since, repo=REPO):
 def digest(hits, owner, cfg=None):
     cfg = cfg or VLLM
     rows = "\n".join(
-        f"| {s} | [#{i['number']}]({i['html_url']}) {i['title'][:110]} | "
+        f"| {s} | {i['created_at'][:16].replace('T', ' ')} | "
+        f"[#{i['number']}]({i['html_url']}) {i['title'][:110]} | "
         f"{', '.join(t)} | {'; '.join(w)} |"
         for s, i, t, w in hits)
     return (f"@{owner} — {len(hits)} new {cfg['name']} issue(s) that fit "
             "your plan.\n\n"
-            "| Score | Issue | Track | Why |\n|---|---|---|---|\n"
+            "| Score | Created (UTC) | Issue | Track | Why |\n"
+            "|---|---|---|---|---|\n"
             f"{rows}\n\n"
             + cfg["note"])
 
