@@ -1,7 +1,7 @@
 name: SGLang issue watch
 on:
   schedule:
-    - cron: "15,45 * * * *"   # every 30 min, offset from the vLLM watch
+    - cron: "0,30 * * * *"
   workflow_dispatch:
 permissions:
   contents: write

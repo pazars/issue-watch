@@ -172,10 +172,11 @@ def main(cfg=None):
     if not hits:
         return
     hits.sort(key=lambda h: -h[0])
+    slot = now.replace(minute=now.minute // 30 * 30, second=0, microsecond=0)
     owner = os.environ["GITHUB_REPOSITORY"].split("/")[0]
     post(f"/repos/{os.environ['GITHUB_REPOSITORY']}/issues", {
-        "title": f"{len(hits)} new {cfg['name']} issue(s) for you — "
-                 f"{now:%Y-%m-%d %H:%M} UTC",
+        "title": f"{slot:%Y-%m-%d %H:%M} UTC: {len(hits)} new {cfg['name']} "
+                 "issue(s) for you",
         "body": digest(hits, owner, cfg)})
     posted |= {i["number"] for _, i, _, _ in hits}
     json.dump({"posted": sorted(posted)[-2000:]}, open(state, "w"))

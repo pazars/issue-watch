@@ -29,7 +29,7 @@ emails me and pushes to the GitHub mobile app.
 - Pause: Actions → vLLM issue watch → ⋯ → Disable workflow.
 
 ## SGLang
-Every 30 minutes (at :15 and :45, offset from vLLM) the same engine scans new
+Every 30 minutes (at :00 and :30) the same engine scans new
 open, unassigned issues in sgl-project/sglang. Tracks come from the SGLang
 architecture map:
 
