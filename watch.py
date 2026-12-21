@@ -1,0 +1,177 @@
+"""Find new vllm-project/vllm issues that suit Davis's contribution plan.
+
+Run by .github/workflows/watch.yml every 30 minutes. Matching issues are
+posted as one digest issue in this repo, which @-mentions the owner so
+GitHub sends an email / mobile push. state.json lists the issues already
+posted; it is committed only when a digest goes out.
+
+Local dry run on an exported list:  python watch.py --dry-run issues.json
+"""
+
+import json
+import os
+import re
+import sys
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+REPO = "vllm-project/vllm"
+STATE = "state.json"
+THRESHOLD = 4
+LOOKBACK_H = 24  # re-scan a day so delayed cron runs miss nothing
+
+# (track, points, why) matched against the title + label names only:
+# issue bodies carry environment dumps that mention CUDA/ROCm on every bug.
+TRACKS = [
+    ("★ Parsers", 3, "start-here area: isolated, tests need no GPU",
+     r"tool[ _-]?(call|pars|choice)|function[ _-]?call|reasoning[ _-]?pars"
+     r"|reasoning_(content|tokens)|<think>|\bparser\b|harmony"),
+    ("★ OpenAI API", 3, "start-here area: spec defines the expected behaviour",
+     r"openai|chat/completions|/v1/|responses api|\bresponses\b|completions"
+     r" api|api[ _-]server|\bfrontend\b|protocol|pydantic|status code|http "
+     r"\d{3}|\b4\d\d\b|\bsse\b|logprobs|response_format|tool_choice|\bcli\b"),
+    ("★ Rust frontend", 3, "start-here area: parity gaps, separate crates",
+     r"\brust\b|vllm-rs|\bgrpc\b"),
+    ("Scheduler / KV cache", 3, "stretch, career focus; core files: "
+     "reproduce and discuss before patching",
+     r"schedul|preempt|prefix[ _-]?cach|kv[ _-]?cache[ _-]?(manag|alloc|"
+     r"evict|usage|block)|block[ _-]?pool|chunked[ _-]?prefill|priority"),
+    ("Disaggregation / KV transfer", 3, "stretch, career focus: "
+     "distributed serving",
+     r"disaggregat|\bp/d\b|\bpd\b|kv[ _-]?connector|nixl|lmcache|mooncake|"
+     r"kv[ _-]?offload|kv[ _-]?transfer|multi[ _-]?node"),
+    ("Observability", 3, "career focus: metrics and profiling, low blast "
+     "radius", r"metric|prometheus|profiler|nsight|tracing|opentelemetry|"
+     r"\botel\b|observab|stat[ _-]?logger"),
+    ("Spec decode", 1, "career focus", r"specul|eagle|\bmtp\b|draft"),
+    ("Model implementation", 1, "start-here area, needs a GPU",
+     r"new[ _-]model|model support|support .{1,40} model"),
+]
+PENALTIES = [
+    (-2, "kernel work (later)", r"kernel|cutlass|\bptx\b|triton|deepgemm|"
+     r"flashinfer|flash[ _-]?attn|fp8|nvfp4|mxfp4|int4|int8|awq|gptq|"
+     r"marlin|illegal memory|\bxid\b|\bsm\d{2,3}\b"),
+    (-3, "other hardware", r"rocm|\bamd\b|\bxpu\b|\btpu\b|\bhpu\b|gaudi|"
+     r"neuron|ascend|\bmi\d{3}|gfx\d|intel|power9|s390"),
+    (-3, "not actionable", r"^\s*\[(rfc|tracking|roadmap|release|ci failure|"
+     r"ci|doc|docs|installation|misc)\]"),
+    (-1, "question", r"^\s*\[usage\]"),
+    (-3, "reporter is fixing it", r"^\s*\[bugfix\]"),
+]
+# Checked in the body: the reporter already has (or promises) a fix.
+TAKEN = re.compile(
+    r"i('| a)m (working|happy to|going to)|i will (submit|open|send)|"
+    r"i('d| would) like to (work|fix|submit)|(opened|submitted|draft|see|"
+    r"fix(ed)? (in|by)) (a )?(pr|pull request)\b|\bpr #?\d{5}|pull/\d{5}|"
+    r"proposed fix|fix is in", re.I)
+BONUS = [
+    (1, "bug report", r"^\s*\[bug"),
+    (2, "maintainers want help", r"good first issue|help wanted"),
+]
+
+
+def score(issue):
+    labels = " ".join(lb["name"] for lb in issue.get("labels", []))
+    text = f"{issue['title']} {labels}".lower()
+    pts, why, tracks = 0, [], []
+    for track, p, reason, rx in TRACKS:
+        if re.search(rx, text):
+            pts += p
+            tracks.append(track)
+            why.append(reason)
+    if not tracks:
+        return 0, [], []
+    for p, reason, rx in PENALTIES + BONUS:
+        if re.search(rx, text):
+            pts += p
+            why.append(f"{p:+d} {reason}")
+    if TAKEN.search(issue.get("body") or ""):
+        pts -= 3
+        why.append("-3 reporter mentions a fix/PR")
+    return pts, tracks, why
+
+
+def gh(path, params=None):
+    url = f"https://api.github.com{path}"
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+        "X-GitHub-Api-Version": "2022-11-28"})
+    with urllib.request.urlopen(req) as r:
+        return json.load(r)
+
+
+def post(path, body):
+    req = urllib.request.Request(
+        f"https://api.github.com{path}", data=json.dumps(body).encode(),
+        method="POST", headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"})
+    with urllib.request.urlopen(req) as r:
+        return json.load(r)
+
+
+def fetch_new(since):
+    q = (f"repo:{REPO} is:issue is:open no:assignee "
+         f"created:>={since.strftime('%Y-%m-%dT%H:%M:%SZ')}")
+    items = []
+    for page in range(1, 6):
+        res = gh("/search/issues", {"q": q, "sort": "created",
+                                    "order": "desc", "per_page": 100,
+                                    "page": page})
+        items += res["items"]
+        if len(res["items"]) < 100:
+            break
+    return items
+
+
+def digest(hits, owner):
+    rows = "\n".join(
+        f"| {s} | [#{i['number']}]({i['html_url']}) {i['title'][:110]} | "
+        f"{', '.join(t)} | {'; '.join(w)} |"
+        for s, i, t, w in hits)
+    return (f"@{owner} — {len(hits)} new vLLM issue(s) that fit your plan.\n\n"
+            "| Score | Issue | Track | Why |\n|---|---|---|---|\n"
+            f"{rows}\n\n"
+            "★ = start-here area from the architecture map. Before starting: "
+            "check no PR already references the issue, then comment to claim "
+            "it.")
+
+
+def main():
+    if "--dry-run" in sys.argv:
+        issues = json.load(open(sys.argv[-1]))
+        hits = sorted(((*score(i)[:1], i, *score(i)[1:]) for i in issues),
+                      key=lambda h: -h[0])
+        for s, i, t, w in hits:
+            if s >= THRESHOLD:
+                print(f"{s:2d} #{i['number']} {i['title'][:80]}  [{', '.join(t)}]")
+        print(sum(h[0] >= THRESHOLD for h in hits), "of", len(issues))
+        return
+    now = datetime.now(timezone.utc)
+    posted = set(json.load(open(STATE))["posted"]) if os.path.exists(STATE) \
+        else set()
+    hits = []
+    for i in fetch_new(now - timedelta(hours=LOOKBACK_H)):
+        if i["number"] in posted or "pull_request" in i:
+            continue
+        s, t, w = score(i)
+        if s >= THRESHOLD:
+            hits.append((s, i, t, w))
+    print(f"{len(hits)} new match(es)")
+    if not hits:
+        return
+    hits.sort(key=lambda h: -h[0])
+    owner = os.environ["GITHUB_REPOSITORY"].split("/")[0]
+    post(f"/repos/{os.environ['GITHUB_REPOSITORY']}/issues", {
+        "title": f"{len(hits)} new vLLM issue(s) for you — "
+                 f"{now:%Y-%m-%d %H:%M} UTC",
+        "body": digest(hits, owner)})
+    posted |= {i["number"] for _, i, _, _ in hits}
+    json.dump({"posted": sorted(posted)[-2000:]}, open(STATE, "w"))
+
+if __name__ == "__main__":
+    main()
