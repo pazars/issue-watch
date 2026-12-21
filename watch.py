@@ -211,9 +211,9 @@ def main(cfg=None):
     print(f"{len(hits)} new match(es)")
     if not hits:
         return
-    hits.sort(key=lambda h: -h[0])
     for _, i, _, _ in hits:
         i["prs"] = pr_count(cfg["repo"], i["number"])
+    hits.sort(key=lambda h: (h[1]["prs"][0], -h[0]))  # unclaimed first
     slot = now.replace(minute=now.minute // 30 * 30, second=0, microsecond=0)
     owner = os.environ["GITHUB_REPOSITORY"].split("/")[0]
     post(f"/repos/{os.environ['GITHUB_REPOSITORY']}/issues", {
