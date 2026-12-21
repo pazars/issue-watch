@@ -133,17 +133,54 @@ def fetch_new(since, repo=REPO):
     return items
 
 
+def already_posted(cfg, since):
+    """Issue numbers named in this repo's recent digests, so a lost
+    state-file commit can't cause a repeat."""
+    rx = re.compile(rf"github\.com/{re.escape(cfg['repo'])}/issues/(\d+)")
+    found = set()
+    for page in range(1, 4):
+        res = gh(f"/repos/{os.environ['GITHUB_REPOSITORY']}/issues",
+                 {"state": "all", "since": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  "per_page": 100, "page": page})
+        for d in res:
+            found |= {int(n) for n in rx.findall(d.get("body") or "")}
+        if len(res) < 100:
+            break
+    return found
+
+
+def pr_count(repo, number):
+    """PRs that reference the issue: (total, open)."""
+    prs = {}
+    for page in range(1, 4):
+        res = gh(f"/repos/{repo}/issues/{number}/timeline",
+                 {"per_page": 100, "page": page})
+        for e in res:
+            src = (e.get("source") or {}).get("issue") or {}
+            if e.get("event") == "cross-referenced" and "pull_request" in src:
+                prs[src["html_url"]] = src["state"] == "open"
+        if len(res) < 100:
+            break
+    return len(prs), sum(prs.values())
+
+
+def prs(issue):
+    total, open_ = issue["prs"]
+    return f"{total} ({open_} open)" if open_ else str(total)
+
+
 def digest(hits, owner, cfg=None):
     cfg = cfg or VLLM
     rows = "\n".join(
         f"| {s} | {i['created_at'][:16].replace('T', ' ')} | "
         f"[#{i['number']}]({i['html_url']}) {i['title'][:110]} | "
+        f"{prs(i)} | "
         f"{', '.join(t)} | {'; '.join(w)} |"
         for s, i, t, w in hits)
     return (f"@{owner} — {len(hits)} new {cfg['name']} issue(s) that fit "
             "your plan.\n\n"
-            "| Score | Created (UTC) | Issue | Track | Why |\n"
-            "|---|---|---|---|---|\n"
+            "| Score | Created (UTC) | Issue | PRs | Track | Why |\n"
+            "|---|---|---|---|---|---|\n"
             f"{rows}\n\n"
             + cfg["note"])
 
@@ -164,6 +201,7 @@ def main(cfg=None):
     posted = set(json.load(open(state))["posted"]) if os.path.exists(state) \
         else set()
     hits = []
+    posted |= already_posted(cfg, now - timedelta(hours=LOOKBACK_H + 24))
     for i in fetch_new(now - timedelta(hours=LOOKBACK_H), cfg["repo"]):
         if i["number"] in posted or "pull_request" in i:
             continue
@@ -174,6 +212,8 @@ def main(cfg=None):
     if not hits:
         return
     hits.sort(key=lambda h: -h[0])
+    for _, i, _, _ in hits:
+        i["prs"] = pr_count(cfg["repo"], i["number"])
     slot = now.replace(minute=now.minute // 30 * 30, second=0, microsecond=0)
     owner = os.environ["GITHUB_REPOSITORY"].split("/")[0]
     post(f"/repos/{os.environ['GITHUB_REPOSITORY']}/issues", {
