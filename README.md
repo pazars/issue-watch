@@ -1,9 +1,11 @@
 # Issue watch
 
 Watches open-source repos for new issues that fit my contribution plan.
-Currently: vLLM (`watch.py`, workflow "vLLM issue watch"), SGLang
-(`sglang_watch.py`, workflow "SGLang issue watch") and Dynamo
-(`dynamo_watch.py`, workflow "Dynamo issue watch").
+Currently: vLLM (`watch.py`), SGLang (`sglang_watch.py`) and Dynamo
+(`dynamo_watch.py`). One workflow, "Issue watch", runs all three in a single
+job at :00 and :30 (~1,440 billed Actions minutes a month). To pause all of
+them: Actions → Issue watch → ⋯ → Disable workflow. To pause one, remove its
+script from the loop in `.github/workflows/issue-watch.yml`.
 Each project has its own config and state file; `watch.py` holds the shared
 engine.
 
@@ -26,7 +28,6 @@ emails me and pushes to the GitHub mobile app.
 - Tune: edit `TRACKS`, `PENALTIES` or `THRESHOLD` in `watch.py`.
 - Preview: `python watch.py --dry-run issues.json`, where the file comes from
   `gh issue list --json number,title,labels,body`.
-- Pause: Actions → vLLM issue watch → ⋯ → Disable workflow.
 
 ## SGLang
 Every 30 minutes (at :00 and :30) the same engine scans new
@@ -46,7 +47,6 @@ tokenizer_manager.py, model_runner.py) lose a point.
 
 - Tune: edit `TRACKS`, `PENALTIES` or `threshold` in `sglang_watch.py`.
 - Preview: `python sglang_watch.py --dry-run issues.json`.
-- Pause: Actions → SGLang issue watch → ⋯ → Disable workflow.
 
 ## Dynamo
 Every 30 minutes (at :00 and :30) the same engine scans new open, unassigned
@@ -69,4 +69,3 @@ traffic.
 
 - Tune: edit `TRACKS`, `PENALTIES` or `threshold` in `dynamo_watch.py`.
 - Preview: `python dynamo_watch.py --dry-run issues.json` (see its docstring).
-- Pause: Actions → Dynamo issue watch → ⋯ → Disable workflow.
