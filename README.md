@@ -49,7 +49,7 @@ tokenizer_manager.py, model_runner.py) lose a point.
 - Pause: Actions → SGLang issue watch → ⋯ → Disable workflow.
 
 ## Dynamo
-Every 30 minutes (at :07 and :37) the same engine scans new open, unassigned
+Every 30 minutes (at :00 and :30) the same engine scans new open, unassigned
 issues in ai-dynamo/dynamo, plus older ones newly labelled `good first issue`
 or `help wanted` (those always notify). Tracks come from the Dynamo
 architecture map and the career plan:
