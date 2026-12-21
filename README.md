@@ -1,5 +1,10 @@
-# vLLM issue watch
+# Issue watch
 
+Watches open-source repos for new issues that fit my contribution plan.
+Currently: vLLM (`watch.py`, workflow "vLLM issue watch"). SGLang and Dynamo
+are being added.
+
+## vLLM
 Every 30 minutes a GitHub Action looks at new open, unassigned issues in
 vllm-project/vllm and scores their title and labels against my contribution
 plan:
