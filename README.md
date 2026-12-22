@@ -3,7 +3,7 @@
 Watches open-source repos for new issues that fit my contribution plan.
 Currently: vLLM (`watch.py`), SGLang (`sglang_watch.py`) and Dynamo
 (`dynamo_watch.py`). One workflow, "Issue watch", runs all three in a single
-job at :00 and :30 (~1,440 billed Actions minutes a month). To pause all of
+job at :18 and :48 (~1,440 billed Actions minutes a month). To pause all of
 them: Actions → Issue watch → ⋯ → Disable workflow. To pause one, remove its
 script from the loop in `.github/workflows/issue-watch.yml`.
 Each project has its own config and state file; `watch.py` holds the shared
@@ -30,7 +30,7 @@ emails me and pushes to the GitHub mobile app.
   `gh issue list --json number,title,labels,body`.
 
 ## SGLang
-Every 30 minutes (at :00 and :30) the same engine scans new
+Every 30 minutes (at :18 and :48) the same engine scans new
 open, unassigned issues in sgl-project/sglang. Tracks come from the SGLang
 architecture map:
 
@@ -49,7 +49,7 @@ tokenizer_manager.py, model_runner.py) lose a point.
 - Preview: `python sglang_watch.py --dry-run issues.json`.
 
 ## Dynamo
-Every 30 minutes (at :00 and :30) the same engine scans new open, unassigned
+Every 30 minutes (at :18 and :48) the same engine scans new open, unassigned
 issues in ai-dynamo/dynamo, plus older ones newly labelled `good first issue`
 or `help wanted` (those always notify). Tracks come from the Dynamo
 architecture map and the career plan:

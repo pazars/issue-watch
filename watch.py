@@ -231,11 +231,10 @@ def main(cfg=None):
     for _, i, _, _ in hits:
         i["prs"] = pr_count(cfg["repo"], i["number"])
     hits.sort(key=lambda h: (h[1]["prs"][0], -h[0]))  # unclaimed first
-    slot = now.replace(minute=now.minute // 30 * 30, second=0, microsecond=0)
     owner = os.environ["GITHUB_REPOSITORY"].split("/")[0]
     post(f"/repos/{os.environ['GITHUB_REPOSITORY']}/issues", {
         "title": f"{issues_word(len(hits), cfg['name'])} for you "
-                 f"({slot.day} {slot:%b %Y, %H:%M} UTC)",
+                 f"({now.day} {now:%b %Y, %H:%M} UTC)",
         "body": digest(hits, owner, cfg)})
     posted |= {i["number"] for _, i, _, _ in hits}
     json.dump({"posted": sorted(posted)[-2000:]}, open(state, "w"))

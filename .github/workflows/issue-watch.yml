@@ -1,7 +1,8 @@
 name: Issue watch
 on:
   schedule:
-    - cron: "0,30 * * * *"
+    # Off the busy :00/:30 marks, where GitHub delays or drops runs.
+    - cron: "18,48 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
